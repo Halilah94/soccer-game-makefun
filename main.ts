@@ -1,7 +1,7 @@
 // Street Strikers — hand-in entrypoint (Node 22, stdlib only).
 // Copies game/ and screenshots/ beside this file into $MAKEFUN_OUTPUT_DIR
 // (default /output) and writes /output/dossier.json via buildDossier.
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -10,8 +10,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 try {
-  rmSync(out, { recursive: true, force: true });
+  // Clear the output dir's contents WITHOUT deleting the dir itself:
+  // the grading harness pre-creates $MAKEFUN_OUTPUT_DIR and the old
+  // rmSync(out, {recursive:true}) deleted it, which exited with code 1
+  // and got the entry rejected. Keep the dir, empty only its contents.
   mkdirSync(out, { recursive: true });
+  for (const entry of readdirSync(out)) {
+    rmSync(join(out, entry), { recursive: true, force: true });
+  }
   cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
   cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
   const dossier = buildDossier(out, {
